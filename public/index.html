@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NTR Game - Phaser + LangGraph + Ollama</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            margin: 0;
+            padding: 10px;
+            font-family: Arial, sans-serif;
+            background: #1a1a1a;
+            color: #fff;
+            height: 100vh;
+            overflow: hidden;
+            transition: background-color 0.5s ease;
+        }
+        /* Time-based background colors */
+        body.time-morning {
+            background: #e8f4f8;
+            color: #1a1a1a;
+        }
+        body.time-morning #game-container {
+            color: #1a1a1a;
+        }
+        body.time-afternoon {
+            background: #fff4e6;
+            color: #1a1a1a;
+        }
+        body.time-afternoon #game-container {
+            color: #1a1a1a;
+        }
+        body.time-night {
+            background: #1a1a2e;
+            color: #fff;
+        }
+        body.time-night #game-container {
+            color: #fff;
+        }
+        #game-container {
+            display: flex;
+            height: 100%;
+            gap: 15px;
+            align-items: stretch;
+        }
+        
+        /* Left Panel - Maid Image & Stats */
+        .left-panel {
+            width: 300px;
+            background: #2a2a2a;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #444;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .maid-name {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #ff6b9d;
+        }
+        .maid-image-container {
+            width: 240px;
+            height: 300px;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 2px solid #555;
+            background: #333;
+            margin-bottom: 20px;
+        }
+        .maid-image-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            transition: opacity 0.5s ease-in-out;
+        }
+        .maid-stats {
+            width: 100%;
+        }
+        .maid-stat-item {
+            background: #222;
+            padding: 10px 12px;
+            margin-bottom: 8px;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .maid-stat-label {
+            color: #aaa;
+            font-size: 12px;
+            margin-bottom: 4px;
+        }
+        .maid-stat-value {
+            color: #4a9eff;
+            font-weight: bold;
+            font-size: 16px;
+        }
+        
+        /* Center - Phaser Game */
+        .center-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        #phaser-game {
+            border: 2px solid #444;
+            border-radius: 8px;
+        }
+        
+        /* Right Panel - Controls */
+        .right-panel {
+            width: 380px;
+            background: #2a2a2a;
+            padding: 0;
+            border-radius: 8px;
+            border: 1px solid #444;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .tab-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        .tab-buttons {
+            display: flex;
+            background: #222;
+            border-bottom: 2px solid #444;
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 12px 8px;
+            background: transparent;
+            color: #aaa;
+            border: none;
+            border-bottom: 3px solid transparent;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .tab-btn:hover {
+            color: #4a9eff;
+            background: #2a2a2a;
+        }
+        .tab-btn.active {
+            color: #4a9eff;
+            background: #2a2a2a;
+            border-bottom-color: #4a9eff;
+        }
+        .tab-content {
+            display: none;
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        .tab-content.active {
+            display: flex;
+            flex-direction: column;
+        }
+        .controls-section {
+            margin-bottom: 20px;
+        }
+        .controls-section h3 {
+            margin: 0 0 15px 0;
+            font-size: 20px;
+            color: #4a9eff;
+        }
+        .location-buttons {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-bottom: 15px;
+        }
+        button {
+            padding: 14px 18px;
+            background: #4a9eff;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 500;
+            transition: background 0.2s;
+        }
+        button:hover:not(:disabled) {
+            background: #3a8eef;
+        }
+        button:disabled {
+            background: #555;
+            cursor: not-allowed;
+        }
+        button.selected {
+            background: #ff6b9d;
+            border: 3px solid #ffaa44;
+        }
+        .dialogue-box {
+            margin-top: 10px;
+            padding: 16px;
+            background: #333;
+            border-radius: 6px;
+            min-height: 120px;
+            border-left: 5px solid #4a9eff;
+            font-size: 15px;
+            line-height: 1.6;
+            color: #fff;
+        }
+        .status-text {
+            padding: 12px;
+            background: #222;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-size: 15px;
+            color: #fff;
+            line-height: 1.5;
+        }
+        .character-sheet {
+            background: #222;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-size: 12px;
+        }
+        .character-sheet h4 {
+            margin: 0 0 8px 0;
+            color: #4a9eff;
+            font-size: 14px;
+        }
+        .character-sheet-item {
+            margin-bottom: 6px;
+            padding: 6px;
+            background: #111;
+            border-radius: 4px;
+        }
+        .character-sheet-label {
+            color: #ccc;
+            font-size: 10px;
+            margin-bottom: 2px;
+        }
+        .character-sheet-value {
+            color: #fff;
+            font-size: 11px;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <!-- Left Panel: Maid Image & Stats -->
+        <div class="left-panel">
+            <div class="maid-name" id="maid-name">Sakura</div>
+            <div class="maid-image-container">
+                <img id="maid-image" src="assets/maid/maid-normal.png" alt="Maid" onerror="this.style.display='none';">
+            </div>
+            <div class="maid-stats" id="maid-stats">
+                <!-- Stats will be populated by JS -->
+            </div>
+        </div>
+
+        <!-- Center: Phaser Game -->
+        <div class="center-panel">
+            <div id="phaser-game"></div>
+        </div>
+
+        <!-- Right Panel: Controls with Tabs -->
+        <div class="right-panel">
+            <div class="tab-container">
+                <div class="tab-buttons">
+                    <button class="tab-btn active" data-tab="control">Game</button>
+                    <button class="tab-btn" data-tab="sheets">Character Sheets</button>
+                    <button class="tab-btn" data-tab="events">Event Log</button>
+                </div>
+                
+                <div class="tab-content active" id="tab-control">
+                    <div class="controls-section">
+                        <h3>Turn Control</h3>
+                        <div class="status-text" id="status-text">Select your location to start the turn.</div>
+                        
+                        <div class="location-buttons" id="location-buttons">
+                            <!-- Will be populated by JS -->
+                        </div>
+                        
+                        <button id="confirm-btn" style="width: 100%; margin-bottom: 10px;" disabled>Confirm & Run Turn</button>
+                        <button id="reset-btn" style="width: 100%;">Reset Game</button>
+                    </div>
+                    
+                    <div class="controls-section">
+                        <h3>Dialogue</h3>
+                        <div class="dialogue-box" id="dialogue-box">
+                            <p style="color: #888; margin: 0;">No dialogue yet.</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="tab-content" id="tab-sheets">
+                    <div class="controls-section">
+                        <h3>Character Sheets</h3>
+                        <div id="character-sheets">
+                            <!-- Will be populated by JS -->
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="tab-content" id="tab-events">
+                    <div class="controls-section">
+                        <h3>Event History</h3>
+                        <div class="dialogue-box" id="event-history" style="min-height: 400px; max-height: 500px; overflow-y: auto;">
+                            <p style="color: #ccc; margin: 0;">No events yet.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="js/api.js"></script>
+    <script type="module" src="js/game.js"></script>
+</body>
+</html>
+
